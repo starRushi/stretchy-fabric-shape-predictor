@@ -1,0 +1,74 @@
+# Builds the Fabric Shape Predictor app for Windows and Mac (Apple Silicon and Intel), tests each one
+# end to end, and attaches the zips to the run. Pushing a tag like v1.0 also publishes them as a Release.
+name: Build apps
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            exe: dist/FabricShapePredictor/FabricShapePredictor.exe
+          - os: macos-15            # Apple Silicon (M1/M2/M3/M4)
+            exe: dist/FabricShapePredictor/FabricShapePredictor
+          - os: macos-15-intel      # Intel Macs
+            exe: dist/FabricShapePredictor/FabricShapePredictor
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install MinGW-w64 compiler (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-make mingw-w64-x86_64-eigen3
+
+      - name: Put MinGW on PATH (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: echo "${{ runner.temp }}\msys64\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Install Eigen (Mac)
+        if: runner.os == 'macOS'
+        run: brew install eigen
+
+      - name: Point CMake at Eigen (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: echo "CMAKE_PREFIX_PATH=${{ runner.temp }}\\msys64\\mingw64" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Install Python packages
+        run: python -m pip install pyinstaller numpy shapely triangle
+
+      - name: Build app
+        run: python packaging/build_app.py
+
+      - name: End-to-end test
+        run: python packaging/smoke_test.py ${{ matrix.exe }} examples/spokes_1.5mm.stl
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FabricShapePredictor-${{ matrix.os }}
+          path: dist/FabricShapePredictor-*.zip
+
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/FabricShapePredictor-*.zip

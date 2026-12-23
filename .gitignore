@@ -1,0 +1,9 @@
+solver/build*/
+build/
+dist/
+runs/
+results/*/scene.txt
+__pycache__/
+*.spec
+*.pyc
+.DS_Store

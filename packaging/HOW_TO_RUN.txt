@@ -1,0 +1,34 @@
+Fabric Shape Predictor
+======================
+
+Predicts the shape of resin printed on pre-stretched fabric after the fabric is released.
+Everything runs on this computer; nothing is uploaded anywhere.
+
+Windows
+  1. Unzip the folder anywhere (for example Documents).
+  2. Double-click FabricShapePredictor.exe.
+     If Windows SmartScreen says "Windows protected your PC", click "More info", then "Run anyway".
+  3. A black window opens and your browser opens the app. Keep the black window open while you work.
+     Close it to quit.
+
+Mac
+  1. Unzip the folder anywhere (for example Documents).
+  2. The first time only: right-click (or Control-click) FabricShapePredictor, choose Open, then Open again.
+     (The app is not signed by Apple, so a plain double-click is blocked the first time.)
+     If macOS still refuses: System Settings > Privacy & Security > scroll down > "Open Anyway".
+  3. A Terminal window opens and your browser opens the app. Keep Terminal open while you work.
+     Close it (or press Control-C in it) to quit.
+
+Using it
+  1. Drop in the STL of the resin print (the resin only, in as-printed position, in mm, Z up).
+  2. Set how far the fabric was stretched on the bed (X and Y, in %).
+  3. Press "Predict shape". Quick preview takes about 30 seconds to a minute; Standard a few minutes.
+  4. Rotate the result with the mouse, tick "Show as printed" to compare, and download the shape as STL/OBJ.
+
+Material values for the fabric and resin are placeholders until they are measured. You can change the
+fabric values under "Fabric properties".
+
+If the Mac app opens but "Predict shape" says the solver could not start
+  Open Terminal and run (drag the FabricShapePredictor folder into the window to fill in the path):
+      xattr -dr com.apple.quarantine /path/to/FabricShapePredictor
+  then start the app again.

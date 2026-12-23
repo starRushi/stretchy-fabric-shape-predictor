@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fabric Shape Predictor</title>
+<link rel="stylesheet" href="/static/style.css">
+<script type="importmap">{ "imports": { "three": "/static/vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>Fabric Shape Predictor</div>
+  <div class="bar-note">Predicts the shape of resin printed on pre-stretched fabric after release</div>
+</header>
+
+<div class="layout">
+  <aside class="panel">
+    <section>
+      <h2><span class="step">1</span>Print file</h2>
+      <label id="drop" class="drop" for="file">
+        <input id="file" type="file" accept=".stl,.STL">
+        <span class="drop-main">Drop an STL here or click to choose</span>
+        <span class="drop-sub" id="fileName">Resin on top of the fabric, in as-printed position</span>
+      </label>
+      <div class="row2">
+        <label>Up axis
+          <select id="up"><option value="z">+Z</option><option value="-z">−Z</option><option value="y">+Y</option><option value="-y">−Y</option><option value="x">+X</option><option value="-x">−X</option></select>
+        </label>
+        <label>Units
+          <select id="units"><option value="mm">mm</option><option value="cm">cm</option><option value="in">inch</option><option value="m">m</option></select>
+        </label>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="step">2</span>Fabric</h2>
+      <div class="row2">
+        <label>Stretch X (%)<input id="stretch_x" type="number" value="50" min="0" max="200" step="1"></label>
+        <label>Stretch Y (%)<input id="stretch_y" type="number" value="50" min="0" max="200" step="1"></label>
+      </div>
+      <label>Fabric piece
+        <select id="fabric_mode"><option value="margin">Print area plus a margin</option><option value="size">Fixed size</option><option value="hoop">Clamped in a hoop</option></select>
+      </label>
+      <div id="hoopRow" class="row2" hidden>
+        <label>Hoop inner diameter
+          <span style="display:flex;gap:6px">
+            <input id="hoop_d_val" type="number" value="10" min="0.1" step="any">
+            <select id="hoop_unit" style="width:auto" aria-label="Hoop diameter unit"><option value="in">in</option><option value="cm">cm</option><option value="mm">mm</option></select>
+          </span>
+          <input id="hoop_d" type="hidden" value="254">
+        </label>
+        <label>Fabric tension in hoop (%)<input id="hoop_tension" type="number" value="0" min="0" max="50" step="1"></label>
+      </div>
+      <div id="marginRow"><label>Margin around print (mm)<input id="margin" type="number" value="10" min="0" step="1"></label></div>
+      <div id="sizeRow" class="row2" hidden>
+        <label>Width (mm)<input id="fabric_w" type="number" value="120" min="1"></label>
+        <label>Height (mm)<input id="fabric_h" type="number" value="120" min="1"></label>
+      </div>
+      <details>
+        <summary>Fabric properties</summary>
+        <div class="row2">
+          <label>Stiffness E (MPa)<input id="fabric_E" type="number" value="1.0" step="0.1" min="0.01"></label>
+          <label>Thickness (mm)<input id="fabric_t" type="number" value="0.5" step="0.05" min="0.05"></label>
+        </div>
+        <div class="row2">
+          <label>Bending (N·mm)<input id="fabric_B" type="number" value="0.0002" step="0.0001" min="0.000001"></label>
+          <label>Weight (g/m²)<input id="fabric_gsm" type="number" value="200" step="10" min="1"></label>
+          <label>Resin density (g/cm³)<input id="resin_density" type="number" value="1.15" step="0.01" min="0.1"></label>
+        </div>
+        <p class="hint">Placeholders for swimsuit spandex. Stiffness from a tensile test; bending from a cantilever drape test.</p>
+      </details>
+    </section>
+
+    <section>
+      <h2><span class="step">3</span>Print material</h2>
+      <label>Material
+        <select id="material"><option value="agilus">Agilus30 (flexible)</option><option value="vero">Vero (rigid)</option><option value="custom">Custom stiffness</option></select>
+      </label>
+      <div id="customRow" hidden><label>Stiffness E (MPa)<input id="custom_E" type="number" value="1.1" step="0.1" min="0.01"></label></div>
+    </section>
+
+    <section>
+      <h2><span class="step">4</span>Simulate</h2>
+      <div class="row2">
+        <label>Quality
+          <select id="quality"><option value="preview">Quick preview</option><option value="standard" selected>Standard</option><option value="fine">Fine</option></select>
+        </label>
+        <label class="check"><input id="contact" type="checkbox" checked> Prevent self-overlap</label>
+      </div>
+      <label class="check" style="align-self:start;padding:0"><input id="table" type="checkbox"> Rest on a table (gravity)</label>
+      <label>Line detail
+        <select id="line_detail">
+          <option value="standard">Standard (faster, lines a bit too stiff)</option>
+          <option value="accurate">Line-accurate (about 2 triangles across each line, slower)</option>
+        </select>
+      </label>
+      <div class="actions">
+        <button id="run" class="primary" disabled>Predict shape</button>
+        <button id="cancel" class="ghost" hidden>Cancel</button>
+      </div>
+      <div id="progressWrap" class="progress" hidden>
+        <div class="progress-track"><div id="progressBar" class="progress-fill"></div></div>
+        <div class="progress-text"><span id="progressMsg">Starting</span><span id="elapsed" class="mono"></span></div>
+      </div>
+      <p id="error" class="error" hidden></p>
+    </section>
+  </aside>
+
+  <main class="stage">
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="tabPattern" class="tab active" aria-selected="true">Pattern</button>
+      <button role="tab" id="tabShape" class="tab" aria-selected="false" disabled>Predicted shape</button>
+    </nav>
+
+    <div id="viewPattern" class="view">
+      <div id="emptyState" class="empty">
+        <p class="empty-title">Import an STL to start</p>
+        <p>The pattern view shows where resin lands on the fabric and how thick it is. Then press <b>Predict shape</b>.</p>
+      </div>
+      <canvas id="patternCanvas" hidden></canvas>
+      <div id="patternInfo" class="info" hidden></div>
+    </div>
+
+    <div id="viewShape" class="view" hidden>
+      <div id="three"></div>
+      <div class="viewer-tools">
+        <label class="check"><input id="showFlat" type="checkbox"> Show as printed (flat)</label>
+        <label class="check" id="showFreeWrap" hidden><input id="showFree" type="checkbox"> Without table</label>
+        <button id="measureBtn" class="ghost small" aria-pressed="false" title="Click two points on the shape to see the distance between them">Measure</button>
+        <button id="resetView" class="ghost small">Reset view</button>
+      </div>
+      <div id="summary" class="info"></div>
+      <div id="dims" class="info dims" aria-live="polite"></div>
+      <div class="downloads">
+        <a id="dlStl" class="button ghost small" href="#" download>Download STL</a>
+        <a id="dlObj" class="button ghost small" href="#" download>Download OBJ</a>
+      </div>
+    </div>
+  </main>
+</div>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>
